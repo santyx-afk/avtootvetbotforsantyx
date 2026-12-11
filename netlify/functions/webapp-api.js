@@ -24,8 +24,9 @@ const {
   createLead,
   stampUserSource,
   fetchBundleItemsForPlans,
-  countRows,
+  fetchAllRows,
 } = require('../../shared/db');
+const { summarizePublicCounts } = require('../../shared/public-stats');
 const { normalizeSourceSlug } = require('../../shared/source');
 const {
   processApprovedOrderDelivery,
@@ -303,12 +304,32 @@ function shortenName(name) {
 const TESTIMONIAL_MIN_LEN = 25; // "zo'r", "rahmat" kabi sharhlar isbot bo'lmaydi
 const TESTIMONIAL_LIMIT = 6;
 
+// Landing har ochilganda butun buyurtmalar ro'yxatini sahifalab o'qimaslik
+// uchun natija funksiya nusxasida 10 daqiqa saqlanadi (raqam pastga
+// yaxlitlanadi, shuning uchun bir necha daqiqalik kechikish sezilmaydi).
+const PUBLIC_COUNTS_TTL_MS = 10 * 60 * 1000;
+let publicCountsCache = null;
+
+async function fetchPublicCounts(supabase) {
+  if (publicCountsCache && Date.now() - publicCountsCache.at < PUBLIC_COUNTS_TTL_MS) {
+    return publicCountsCache.value;
+  }
+  const rows = await fetchAllRows(
+    supabase,
+    'orders',
+    'select=id,user_telegram_id,order_type,status,delivery_status&or=(status.eq.completed,delivery_status.eq.delivered)&order=id.asc',
+  );
+  const value = summarizePublicCounts(rows);
+  publicCountsCache = { at: Date.now(), value };
+  return value;
+}
+
 async function handlePublicStats(supabase) {
-  const [customers, delivered, reviewsRes, settings] = await Promise.all([
-    // Raqamini bergan foydalanuvchi — haqiqiy mijoz (raqamsizlar sanalmaydi:
-    // dashboard ham shu mantiqda ishlaydi).
-    countRows(supabase, 'users', 'phone=not.is.null').catch(() => 0),
-    countRows(supabase, 'orders', 'delivery_status=eq.delivered').catch(() => 0),
+  const [counts, reviewsRes, settings] = await Promise.all([
+    // Mijozlar va yetkazilgan obunalar BIR ro'yxatdan sanaladi (shared/public-stats.js):
+    // ilgari mijoz = raqam bergan har qanday foydalanuvchi edi va saytda
+    // "1 000+ mijoz / 400+ obuna" degan zid raqamlar chiqardi.
+    fetchPublicCounts(supabase).catch(() => ({ customers: 0, delivered: 0 })),
     request(supabase, 'reviews', {
       query: toQuery({
         select: 'rating,text,user_name,created_at,plans(name)',
@@ -338,8 +359,8 @@ async function handlePublicStats(supabase) {
   return json(200, {
     ok: true,
     stats: {
-      customers,
-      delivered,
+      customers: counts.customers,
+      delivered: counts.delivered,
       reviews_count: reviews.length,
       rating_avg: reviews.length ? Math.round((ratingSum / reviews.length) * 10) / 10 : null,
       testimonials,
