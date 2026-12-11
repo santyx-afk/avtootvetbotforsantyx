@@ -20,10 +20,10 @@ const {
   markOrderPaidManually,
   stampUserSource,
 } = require('./db');
-const { parseStartPayloadSource } = require('./source');
+const { parseStartPayloadSource, parseProductPayload } = require('./source');
 const { isAdminChat, markOrderNotification, userLines, formatUzs: formatUzsLabel, adminChatIds: resolveAdminChatIds } = require('./admin-notify');
 const { settlePaidOrder } = require('./humo-payment-service');
-const { escapeHtml } = require('./messages');
+const { escapeHtml, formatPrice } = require('./messages');
 const {
   inlineKeyboard,
   answerCallbackQuery,
@@ -155,6 +155,35 @@ async function showCategories({ supabase, chatId, messageId, asEdit = false }) {
     return editMessage(chatId, messageId, text, inlineKeyboard(keyboardRows));
   }
   return sendMessage(chatId, text, inlineKeyboard(keyboardRows));
+}
+
+// Saytdagi obuna kartasidan kelgan odam (?start=p_<id>): bosh menyu o'rniga
+// darhol o'sha obuna ko'rsatiladi va "Sotib olish" Mini App'da aynan shu
+// mahsulot sahifasini ochadi. Reja topilmasa yoki o'chirilgan bo'lsa —
+// odatdagi bosh menyu (havola eskirgan bo'lishi mumkin).
+async function showProductFromStart({ supabase, chatId, planId }) {
+  const plan = await fetchPlan(supabase, planId).catch(() => null);
+  if (!plan || plan.isActive === false) {
+    return showCategories({ supabase, chatId, asEdit: false });
+  }
+  const lines = [`<b>${escapeHtml(plan.name)}</b>`, ''];
+  if (plan.duration) lines.push(`⏳ Muddat: ${escapeHtml(plan.duration)}`);
+  const oldPrice = Number(plan.oldPrice || 0);
+  const price = Number(plan.price || 0);
+  lines.push(
+    oldPrice > price
+      ? `💰 Narx: <b>${escapeHtml(formatPrice(price, plan.currency))}</b> <s>${escapeHtml(formatPrice(oldPrice, plan.currency))}</s>`
+      : `💰 Narx: <b>${escapeHtml(formatPrice(price, plan.currency))}</b>`,
+  );
+  const description = String(plan.description || '').trim();
+  if (description) lines.push('', escapeHtml(description.length > 600 ? `${description.slice(0, 600)}…` : description));
+  lines.push('', '👇 Sotib olish uchun pastdagi tugmani bosing:');
+  const rows = [
+    [{ text: '🛒 Sotib olish', web_app: { url: `${MINI_APP_URL}/catalog/${encodeURIComponent(plan.id)}` } }],
+    [{ text: '📋 Barcha obunalar', web_app: { url: MINI_APP_URL } }],
+    [{ text: '💬 Admin bilan yozishish', callback_data: 'support:start' }],
+  ];
+  return sendMessage(chatId, lines.join('\n'), inlineKeyboard(rows));
 }
 
 async function showPayment({ supabase, chatId, telegramId, planId }) {
@@ -662,7 +691,14 @@ async function handleStart({ supabase, message }) {
     );
   }
 
-  tasks.push(showCategories({ supabase, chatId: message.chat.id, asEdit: false }));
+  // Saytdagi kartadan kelgan bo'lsa — to'g'ridan-to'g'ri o'sha obuna.
+  // (Manba yuqorida parseStartPayloadSource orqali allaqachon yozilgan.)
+  const product = parseProductPayload(startPayload);
+  tasks.push(
+    product
+      ? showProductFromStart({ supabase, chatId: message.chat.id, planId: product.planId })
+      : showCategories({ supabase, chatId: message.chat.id, asEdit: false }),
+  );
   await Promise.all(tasks);
 
   // Raqami tasdiqlanmagan va hali welcome bonus olmagan foydalanuvchini
@@ -681,6 +717,7 @@ async function handleStart({ supabase, message }) {
 
 module.exports = {
   handleStart,
+  _showProductFromStart: showProductFromStart,
   handleCallback,
   handleReceipt,
   handleTextCommand,

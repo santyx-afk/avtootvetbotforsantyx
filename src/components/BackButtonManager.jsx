@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { showBackButton, hideBackButton } from '../telegram/webapp.js';
+import { goBack } from '../utils/navigation.js';
 
 // Ildiz (tab) yo'nalishlari — bularda Telegram back button yashiriladi.
 // Vakansiya tablari ham ildiz: ular orasida o'tish tarix emas, do'konga qaytish
@@ -20,7 +21,7 @@ export default function BackButtonManager() {
     if (isRoot) {
       hideBackButton();
     } else {
-      showBackButton(() => navigate(-1));
+      showBackButton(() => goBack(navigate));
     }
     return () => hideBackButton();
   }, [location.pathname, navigate]);
