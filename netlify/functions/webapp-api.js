@@ -26,7 +26,7 @@ const {
   fetchBundleItemsForPlans,
   fetchAllRows,
 } = require('../../shared/db');
-const { summarizePublicCounts } = require('../../shared/public-stats');
+const { summarizePublicCounts, publicStats } = require('../../shared/public-stats');
 const { normalizeSourceSlug } = require('../../shared/source');
 const {
   processApprovedOrderDelivery,
@@ -326,10 +326,8 @@ async function fetchPublicCounts(supabase) {
 
 async function handlePublicStats(supabase) {
   const [counts, reviewsRes, settings] = await Promise.all([
-    // Mijozlar va yetkazilgan obunalar BIR ro'yxatdan sanaladi (shared/public-stats.js):
-    // ilgari mijoz = raqam bergan har qanday foydalanuvchi edi va saytda
-    // "1 000+ mijoz / 400+ obuna" degan zid raqamlar chiqardi.
-    fetchPublicCounts(supabase).catch(() => ({ customers: 0, delivered: 0 })),
+    // Bot xaridorlari va yetkazilgan obunalar (shared/public-stats.js).
+    fetchPublicCounts(supabase).catch(() => ({ buyers: 0, delivered: 0 })),
     request(supabase, 'reviews', {
       query: toQuery({
         select: 'rating,text,user_name,created_at,plans(name)',
@@ -338,11 +336,13 @@ async function handlePublicStats(supabase) {
         limit: 200,
       }),
     }).catch(() => ({ data: [] })),
-    // Referal shartlari — bosh sahifada aytilishi uchun. Bu ochiq ma'lumot:
-    // bot ham har kimga xuddi shu raqamlarni aytadi.
+    // Referal shartlari va mijozlar bazaviy soni (public_customers_base).
+    // Referal ochiq ma'lumot: bot ham har kimga xuddi shu raqamlarni aytadi.
     fetchSettings(supabase).catch(() => null),
   ]);
 
+  // Mijozlar = admin'dagi bazaviy son (botdan tashqari sotuvlar) + bot xaridorlari.
+  const shown = publicStats(counts, settings);
   const reviews = reviewsRes.data || [];
   const ratingSum = reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0);
   const testimonials = reviews
@@ -359,8 +359,8 @@ async function handlePublicStats(supabase) {
   return json(200, {
     ok: true,
     stats: {
-      customers: counts.customers,
-      delivered: counts.delivered,
+      customers: shown.customers,
+      delivered: shown.delivered,
       reviews_count: reviews.length,
       rating_avg: reviews.length ? Math.round((ratingSum / reviews.length) * 10) / 10 : null,
       testimonials,

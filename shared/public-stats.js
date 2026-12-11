@@ -16,6 +16,17 @@ function isDeliveredPurchase(order) {
   return order.status === 'completed' || order.delivery_status === 'delivered';
 }
 
+// Migratsiya qo'llanmaguncha (ustun yo'q) sayt avvalgi "1 000+" dan pastga
+// tushmasin — egasi admin panelda o'zgartirguncha shu son ishlatiladi.
+const DEFAULT_CUSTOMERS_BASE = 1000;
+
+function customersBaseFromSettings(settings) {
+  const raw = settings?.public_customers_base;
+  if (raw === null || raw === undefined || raw === '') return DEFAULT_CUSTOMERS_BASE;
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CUSTOMERS_BASE;
+}
+
 function summarizePublicCounts(orders = []) {
   const buyers = new Set();
   let delivered = 0;
@@ -26,7 +37,21 @@ function summarizePublicCounts(orders = []) {
       buyers.add(String(o.user_telegram_id));
     }
   }
-  return { customers: buyers.size, delivered };
+  return { buyers: buyers.size, delivered };
 }
 
-module.exports = { isDeliveredPurchase, summarizePublicCounts };
+// Saytda ko'rsatiladigan yakuniy raqamlar.
+function publicStats(counts, settings) {
+  return {
+    customers: customersBaseFromSettings(settings) + Number(counts?.buyers || 0),
+    delivered: Number(counts?.delivered || 0),
+  };
+}
+
+module.exports = {
+  DEFAULT_CUSTOMERS_BASE,
+  isDeliveredPurchase,
+  summarizePublicCounts,
+  customersBaseFromSettings,
+  publicStats,
+};
