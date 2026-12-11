@@ -13,6 +13,7 @@ import { pushRecentlyViewed } from '../utils/storage.js';
 import { openTelegramLink, haptic } from '../telegram/webapp.js';
 import { formatPrice, discountPercent } from '../utils/format.js';
 import styles from './ProductDetail.module.css';
+import { goBack } from '../utils/navigation.js';
 
 const BOT = import.meta.env.VITE_BOT_USERNAME || 'santyxnarxbot';
 
@@ -125,7 +126,7 @@ export default function ProductDetail() {
   if (status === 'error' || !product) {
     return (
       <div className={styles.page}>
-        <button type="button" className={styles.floatBack} onClick={() => navigate(-1)}>
+        <button type="button" className={styles.floatBack} onClick={() => goBack(navigate)}>
           <Icon name="chevronLeft" size={22} strokeWidth={2.4} />
         </button>
         <ErrorState onRetry={load} />
@@ -145,7 +146,7 @@ export default function ProductDetail() {
         ) : (
           <Placeholder name={product.name} />
         )}
-        <button type="button" className={styles.floatBack} onClick={() => navigate(-1)}>
+        <button type="button" className={styles.floatBack} onClick={() => goBack(navigate)}>
           <Icon name="chevronLeft" size={22} strokeWidth={2.4} />
         </button>
         <button type="button" className={styles.floatShare} onClick={doShare}>
