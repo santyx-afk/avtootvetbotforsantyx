@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiCall } from '../lib/api.js';
 import { formatPrice, formatNumber } from '../utils/format.js';
-import { botLinkWithSource, captureSource } from '../utils/source.js';
+import { botLinkWithSource, botProductLink, captureSource } from '../utils/source.js';
 import useModalDismiss from '../hooks/useModalDismiss.js';
 import BrandLogo from '../components/BrandLogo.jsx';
 import StructuredData from '../components/StructuredData.jsx';
@@ -126,12 +126,14 @@ function useReveal(deps) {
   }, deps);
 }
 
-function ProductCard({ p, botUrl, t }) {
+function ProductCard({ p, t }) {
+  // Har bir karta botda aynan shu obunani ochadi (bosh menyuni emas).
+  const href = botProductLink(BOT, p.id);
   const discount =
     p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
   const bundleItems = Array.isArray(p.bundle_items) ? p.bundle_items : [];
   return (
-    <a className={styles.card} href={botUrl} target="_blank" rel="noopener noreferrer">
+    <a className={styles.card} href={href} target="_blank" rel="noopener noreferrer">
       <div className={styles.cardImg}>
         {p.image_url ? (
           <img src={p.image_url} alt={p.name} loading="lazy" decoding="async" width="160" height="160" />
@@ -512,7 +514,7 @@ export default function Landing() {
         <h2 className={`${styles.sectionTitle} ${styles.reveal}`}>{t('landing.popular.title')}</h2>
         <div className={styles.grid}>
           {products.length
-            ? products.map((p) => <ProductCard key={p.id} p={p} botUrl={botUrl} t={t} />)
+            ? products.map((p) => <ProductCard key={p.id} p={p} t={t} />)
             : !loaded &&
               // Skeletlar — bo'sh joy o'rniga tayyor tuzilma ko'rinadi.
               Array.from({ length: 8 }, (_, i) => <div key={i} className={styles.skeleton} />)}
@@ -551,7 +553,7 @@ export default function Landing() {
                 <a
                   className={styles.priceRow}
                   key={p.id}
-                  href={botUrl}
+                  href={botProductLink(BOT, p.id)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

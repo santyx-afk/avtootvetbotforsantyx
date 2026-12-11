@@ -32,6 +32,51 @@ function normalizeSourceSlug(raw) {
   return slug || null;
 }
 
+// Mahsulot deep-link'i: saytdagi karta bosilganda bot shu obunani ochadi.
+//
+//   ?start=p_<32 hex>              → { planId: '<uuid>', source: null }
+//   ?start=p_<32 hex>_<manba>      → { planId: '<uuid>', source: '<manba>' }
+//
+// UUID tiresiz yoziladi (32 belgi), shunda payload 64 belgilik Telegram
+// chegarasiga manba bilan birga sig'adi: "p_" + 32 + "_" + 29 = 64.
+// Mahsulot qismi qat'iy uzunlikda, shuning uchun manba ichidagi "_" yoki "-"
+// ajratishni buzmaydi.
+const PRODUCT_PAYLOAD_RE = /^p_([0-9a-f]{32})(?:_(.+))?$/i;
+const PRODUCT_SOURCE_MAX_LEN = 64 - 2 - 32 - 1;
+const UUID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+
+function hexToUuid(hex) {
+  const h = String(hex).toLowerCase();
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function parseProductPayload(payload) {
+  const m = String(payload || '').trim().match(PRODUCT_PAYLOAD_RE);
+  if (!m) return null;
+  return { planId: hexToUuid(m[1]), source: m[2] ? sourceFromPayloadBody(m[2]) : null };
+}
+
+// Mahsulot payload'ini yasaydi (sayt bilan bir xil qoida — testlar uchun ham).
+function buildProductPayload(planId, source = null) {
+  if (!UUID_RE.test(String(planId || ''))) return null;
+  const base = `p_${String(planId).replace(/-/g, '').toLowerCase()}`;
+  const slug = normalizeSourceSlug(source);
+  if (!slug) return base;
+  const tail = slug.slice(0, PRODUCT_SOURCE_MAX_LEN).replace(/[_-]+$/g, '');
+  return tail ? `${base}_${tail}` : base;
+}
+
+// Mahsulot payload'i ichidagi manba: "src_" prefiksisiz yoziladi, lekin
+// Reels kodi bo'lsa reels_07 ko'rinishiga keltiriladi.
+function sourceFromPayloadBody(raw) {
+  const body = String(raw || '').trim();
+  if (/^reels[_-]?\d{1,3}$/i.test(body)) {
+    const num = body.match(/(\d{1,3})$/)[1];
+    return `reels_${num.padStart(2, '0')}`;
+  }
+  return normalizeSourceSlug(body);
+}
+
 // Bot deep-link payload'idan manbani ajratadi.
 //
 // Qabul qilinadigan shakllar:
@@ -47,6 +92,9 @@ function parseStartPayloadSource(payload) {
   if (!raw) return null;
   if (RESERVED_PAYLOADS.has(raw)) return null;
   if (/^ref_\d+$/.test(raw)) return 'referral';
+  // Mahsulot havolasi o'zi manba emas — ichida manba bo'lsa o'shani olamiz.
+  const product = parseProductPayload(raw);
+  if (product) return product.source;
   if (/^src[_-]/i.test(raw)) return normalizeSourceSlug(raw.slice(4));
   if (/^reels[_-]?\d{1,3}$/i.test(raw)) {
     const num = raw.match(/(\d{1,3})$/)[1];
@@ -100,6 +148,8 @@ function sourceKind(slug) {
 
 module.exports = {
   SOURCE_MAX_LEN,
+  parseProductPayload,
+  buildProductPayload,
   normalizeSourceSlug,
   parseStartPayloadSource,
   parseWebSource,

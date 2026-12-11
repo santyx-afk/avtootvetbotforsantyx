@@ -105,3 +105,20 @@ export function botLinkWithSource(botUsername, source = getSource()) {
   const payload = /^reels_\d+$/.test(slug) ? slug : `src_${slug}`;
   return `${base}?start=${payload}`;
 }
+
+// Muayyan obunaga olib boradigan bot havolasi: ?start=p_<uuid tiresiz>[_<manba>].
+// Bot shu payload'ni ko'rib, bosh menyu o'rniga darhol o'sha obunani ochadi.
+// Qoida shared/source.js → buildProductPayload bilan bir xil (64 belgi
+// chegarasi: "p_" + 32 + "_" + 29). Reja ID'si UUID bo'lmasa — oddiy havola.
+const UUID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+const PRODUCT_SOURCE_MAX_LEN = 64 - 2 - 32 - 1;
+
+export function botProductLink(botUsername, planId, source = getSource()) {
+  if (!UUID_RE.test(String(planId || ''))) return botLinkWithSource(botUsername, source);
+  const bot = String(botUsername || '').replace(/^@/, '');
+  let payload = `p_${String(planId).replace(/-/g, '').toLowerCase()}`;
+  const slug = normalize(source);
+  const tail = slug ? slug.slice(0, PRODUCT_SOURCE_MAX_LEN).replace(/[_-]+$/g, '') : '';
+  if (tail) payload += `_${tail}`;
+  return `https://t.me/${bot}?start=${payload}`;
+}
