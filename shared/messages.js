@@ -126,23 +126,35 @@ function autoPaymentInstructionsText({ order, items = [], settings, fallback = {
   const cardOwner = settings?.seller_display_name || fallback.cardOwner || 'Kiritilmagan';
   const support = settings?.support_link || fallback.support || '@support';
   const expires = order?.expires_at ? new Date(order.expires_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' }) : '-';
+  const amount = Math.max(0, Math.round(Number(order?.unique_price || order?.amount || 0)));
+  const head = Math.floor(amount / 1000);
+  const tail = amount % 1000;
+  // Telegram matnini bo'yab bo'lmaydi — oxirgi 3 raqam (noyob to'lov "kodi")
+  // qalin + tagi chizilgan holda ajratiladi, mini ilovadagi rangli qism kabi.
+  const amountLine = head > 0
+    ? `<b>${escapeHtml(new Intl.NumberFormat('uz-UZ').format(head))} <u>${String(tail).padStart(3, '0')}</u> UZS</b>`
+    : `<b>${escapeHtml(formatPrice(amount, 'UZS'))}</b>`;
+  const rounded = head > 0 && tail > 0 ? formatPrice(head * 1000, 'UZS') : null;
   return [
     'Buyurtmangiz yaratildi.',
     '',
     `Buyurtma raqami: <code>${escapeHtml(order?.order_number || order?.orderNumber || '-')}</code>`,
     ...items.map((item) => `• ${escapeHtml(item.plan?.name || 'Mahsulot')} x ${Number(item.quantity || 1)}`),
     '',
-    'To‘lov summasi:',
-    `<b>${escapeHtml(formatPrice(order?.unique_price || order?.amount || 0, 'UZS'))}</b>`,
-    '',
-    '⚠️ <b>Muhim!</b>',
-    'Faqat aynan shu summani yuboring.',
-    `${escapeHtml(formatPrice(order?.base_price || 0, 'UZS'))} yuborsangiz tizim to‘lovni avtomatik aniqlay olmaydi.`,
-    'Bunday holatda akkaunt avtomatik berilmaydi.',
-    'Admin bilan bog‘lanishingiz kerak bo‘ladi.',
-    '',
-    `Karta: <code>${escapeHtml(cardNumber)}</code>`,
+    '1️⃣ <b>Kartani nusxalang</b>',
+    `<code>${escapeHtml(cardNumber)}</code>`,
     `Karta egasi: <b>${escapeHtml(cardOwner)}</b>`,
+    '',
+    '2️⃣ <b>Summani nusxalang</b>',
+    amountLine,
+    rounded
+      ? `${escapeHtml(rounded)} emas, aynan ${escapeHtml(formatPrice(amount, 'UZS'))}: ajratilgan oxirgi raqamlar ham summaga kiradi.`
+      : 'Aynan shu summani o‘tkazing.',
+    '',
+    'Click, Payme yoki o‘zingiz xohlagan bank ilovasidan pulni shu kartaga tashlaysiz.',
+    '',
+    '⚠️ Boshqa summa tashlansa, tizim to‘lovni avtomatik aniqlay olmaydi va akkaunt avtomatik berilmaydi.',
+    '',
     `Muddat: ${escapeHtml(expires)}`,
     `Yordam: ${escapeHtml(support)}`,
   ].join('\n');

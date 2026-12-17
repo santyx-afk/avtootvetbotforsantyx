@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Spinner from './Spinner.jsx';
 import { copyText } from './CopyField.jsx';
 import { useI18n } from '../i18n/I18nProvider.jsx';
-import { formatPrice } from '../utils/format.js';
+import { formatPrice, splitAmount } from '../utils/format.js';
 import { haptic } from '../telegram/webapp.js';
 import styles from './PaymentSteps.module.css';
 
@@ -14,13 +14,15 @@ function formatCardNumber(value) {
 }
 
 // To'lov bosqichining 3 qadamli ko'rsatmasi — Checkout va TopUp uchun bitta:
-// timer, "summani nusxalang", "kartaga o'tkazing", "kuting" + yumshoq eslatma.
+// timer, "kartani nusxalang", "summani nusxalang" (oxirgi 3 raqam rangli),
+// "kuting" + yumshoq eslatma.
 // Faqat ko'rinish: countdown va to'lovni aniqlash sahifaning o'zida qoladi.
 export default function PaymentSteps({ mmss, amount, cardNumber, support, currency = 'UZS' }) {
   const { t } = useI18n();
   // Qaysi "Nusxalash" tugmasi hozirgina bosilgani ('amount' | 'card' | null) —
   // 1.6 soniya "Nusxalandi ✓" ko'rsatiladi.
   const [copiedStep, setCopiedStep] = useState(null);
+  const amountParts = splitAmount(amount);
 
   const copyStep = async (key, value) => {
     haptic.impact('light');
@@ -37,33 +39,12 @@ export default function PaymentSteps({ mmss, amount, cardNumber, support, curren
         <span className={styles.timer}>{mmss}</span>
       </div>
 
-      {/* 1-qadam: summani nusxalash. Clipboard'ga xom butun son tushadi —
-          bank ilovalari bo'shliqli/formatlangan qiymatni qabul qilmaydi. */}
+      {/* 1-qadam: karta raqami (4 talik guruhlarda, clipboard'ga toza raqam).
+          Avval karta — bank ilovasida ham birinchi bo'lib karta so'raladi. */}
       <div className={styles.stepCard}>
         <div className={styles.stepHead}>
           <span className={styles.stepNum}>1</span>
-          <span className={styles.stepTitle}>📋 {t('checkout.step1Title')}</span>
-        </div>
-        <div className={styles.stepRow}>
-          <span className={`${styles.stepValue} ${styles.stepValueBig}`}>
-            {formatPrice(amount, currency)}
-          </span>
-          <button
-            type="button"
-            className={`${styles.copyBtn} ${copiedStep === 'amount' ? styles.copyBtnDone : ''}`}
-            onClick={() => copyStep('amount', Math.round(Number(amount)))}
-          >
-            {copiedStep === 'amount' ? `${t('checkout.copied')} ✓` : t('checkout.copy')}
-          </button>
-        </div>
-        <p className={styles.stepHint}>{t('checkout.step1Hint')}</p>
-      </div>
-
-      {/* 2-qadam: karta raqami (4 talik guruhlarda, clipboard'ga toza raqam) */}
-      <div className={styles.stepCard}>
-        <div className={styles.stepHead}>
-          <span className={styles.stepNum}>2</span>
-          <span className={styles.stepTitle}>💳 {t('checkout.step2Title')}</span>
+          <span className={styles.stepTitle}>💳 {t('checkout.cardStepTitle')}</span>
         </div>
         <div className={styles.stepRow}>
           <span className={styles.stepValue}>{formatCardNumber(cardNumber)}</span>
@@ -75,6 +56,40 @@ export default function PaymentSteps({ mmss, amount, cardNumber, support, curren
             {copiedStep === 'card' ? `${t('checkout.copied')} ✓` : t('checkout.copy')}
           </button>
         </div>
+      </div>
+
+      {/* 2-qadam: summa. Oxirgi 3 raqam (to'lovni aniqlaydigan "kod") aksent
+          rangda ajratiladi — odamlar 100 523 o'rniga 100 000 tashlamasin.
+          Clipboard'ga xom butun son tushadi — bank ilovalari bo'shliqli/
+          formatlangan qiymatni qabul qilmaydi. */}
+      <div className={styles.stepCard}>
+        <div className={styles.stepHead}>
+          <span className={styles.stepNum}>2</span>
+          <span className={styles.stepTitle}>📋 {t('checkout.amountStepTitle')}</span>
+        </div>
+        <div className={styles.stepRow}>
+          <span className={`${styles.stepValue} ${styles.stepValueBig}`}>
+            {amountParts.head && <span>{amountParts.head}&nbsp;</span>}
+            <span className={styles.amountTail}>{amountParts.tail}</span>
+            {currency && <span className={styles.amountCurrency}>&nbsp;{currency}</span>}
+          </span>
+          <button
+            type="button"
+            className={`${styles.copyBtn} ${copiedStep === 'amount' ? styles.copyBtnDone : ''}`}
+            onClick={() => copyStep('amount', amountParts.raw)}
+          >
+            {copiedStep === 'amount' ? `${t('checkout.copied')} ✓` : t('checkout.copy')}
+          </button>
+        </div>
+        <p className={styles.stepHint}>
+          {amountParts.rounded
+            ? t('checkout.amountTailHint', {
+                rounded: formatPrice(amountParts.rounded, currency),
+                amount: formatPrice(amountParts.raw, currency),
+              })
+            : t('checkout.amountExactHint')}
+        </p>
+        <p className={styles.payAppsHint}>{t('checkout.payAppsHint')}</p>
       </div>
 
       {/* 3-qadam: kutish — to'lovni tizim o'zi aniqlaydi (sahifadagi polling) */}
