@@ -7,6 +7,22 @@ export function formatPrice(amount, currency = 'UZS') {
   return currency ? `${formatted} ${currency}` : formatted;
 }
 
+// Summani "bosh" va oxirgi 3 raqamga ajratadi: 100523 -> { head: "100",
+// tail: "523" }. Oxirgi 3 raqam — har bir buyurtmaning noyob qo'shimchasi,
+// shu orqali to'lov avtomatik aniqlanadi. rounded — odamlar odatda
+// adashib tashlaydigan yaxlit summa (100 000); oxiri 000 bo'lsa null.
+export function splitAmount(amount) {
+  const raw = Math.max(0, Math.round(Number(amount) || 0));
+  const headNum = Math.floor(raw / 1000);
+  const tailNum = raw % 1000;
+  return {
+    raw,
+    head: headNum > 0 ? new Intl.NumberFormat('ru-RU').format(headNum).replace(/\s/g, ' ') : '',
+    tail: headNum > 0 ? String(tailNum).padStart(3, '0') : String(tailNum),
+    rounded: headNum > 0 && tailNum > 0 ? headNum * 1000 : null,
+  };
+}
+
 // Faqat raqamni formatlaydi (valyutasiz).
 export function formatNumber(amount) {
   return new Intl.NumberFormat('ru-RU').format(Number(amount || 0));

@@ -216,8 +216,13 @@ async function showPayment({ supabase, chatId, telegramId, planId }) {
     },
   });
 
+  const rawCard = String(settings?.seller_card_number || process.env.PAYMENT_CARD_NUMBER || '');
+  const payAmount = Math.round(Number(order?.unique_price || order?.amount || 0));
   const rows = [
-    [{ text: '📋 Kartani nusxalash', copy_text: { text: settings?.seller_card_number || process.env.PAYMENT_CARD_NUMBER || '' } }],
+    // Tartib: avval karta, keyin summa — bank ilovasida ham shu tartibda so'raladi.
+    // Clipboard'ga toza raqam tushadi (bo'shliqsiz) — bank ilovalari shuni qabul qiladi.
+    [{ text: '1️⃣ Kartani nusxalash', copy_text: { text: rawCard.replace(/\D/g, '') || rawCard } }],
+    ...(payAmount > 0 ? [[{ text: '2️⃣ Summani nusxalash', copy_text: { text: String(payAmount) } }]] : []),
     // Bot ichida yozishish — shu buyurtma raqami avtomatik biriktiriladi
     // (migratsiya bo'lmasa startSupport eski havolani beradi).
     [{ text: '📨 Admin bilan bog‘lanish', callback_data: `support:start:${order.id}` }],
