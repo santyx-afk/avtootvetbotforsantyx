@@ -17,3 +17,9 @@ test('to\'lov xabari: oxiri 000 bo\'lsa "emas" misoli chiqmaydi', () => {
   assert.match(text, /<b>46 <u>000<\/u> UZS<\/b>/);
   assert.doesNotMatch(text, /emas, aynan/);
 });
+
+test('to\'lov xabari: Click/Payme izohi karta ostida, summadan oldin', () => {
+  const text = autoPaymentInstructionsText({ ...base, order: { unique_price: 100523 } });
+  const hint = text.indexOf('Click, Payme');
+  assert.ok(hint > text.indexOf('Karta egasi') && hint < text.indexOf('Summani nusxalang'));
+});
