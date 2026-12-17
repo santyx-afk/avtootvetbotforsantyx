@@ -144,14 +144,13 @@ function autoPaymentInstructionsText({ order, items = [], settings, fallback = {
     '1️⃣ <b>Kartani nusxalang</b>',
     `<code>${escapeHtml(cardNumber)}</code>`,
     `Karta egasi: <b>${escapeHtml(cardOwner)}</b>`,
+    'Click, Payme yoki o‘zingiz xohlagan bank ilovasidan pulni shu kartaga tashlaysiz.',
     '',
     '2️⃣ <b>Summani nusxalang</b>',
     amountLine,
     rounded
       ? `${escapeHtml(rounded)} emas, aynan ${escapeHtml(formatPrice(amount, 'UZS'))}: ajratilgan oxirgi raqamlar ham summaga kiradi.`
       : 'Aynan shu summani o‘tkazing.',
-    '',
-    'Click, Payme yoki o‘zingiz xohlagan bank ilovasidan pulni shu kartaga tashlaysiz.',
     '',
     '⚠️ Boshqa summa tashlansa, tizim to‘lovni avtomatik aniqlay olmaydi va akkaunt avtomatik berilmaydi.',
     '',

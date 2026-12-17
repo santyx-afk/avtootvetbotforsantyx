@@ -56,6 +56,7 @@ export default function PaymentSteps({ mmss, amount, cardNumber, support, curren
             {copiedStep === 'card' ? `${t('checkout.copied')} ✓` : t('checkout.copy')}
           </button>
         </div>
+        <p className={styles.payAppsHint}>{t('checkout.payAppsHint')}</p>
       </div>
 
       {/* 2-qadam: summa. Oxirgi 3 raqam (to'lovni aniqlaydigan "kod") aksent
@@ -89,7 +90,6 @@ export default function PaymentSteps({ mmss, amount, cardNumber, support, curren
               })
             : t('checkout.amountExactHint')}
         </p>
-        <p className={styles.payAppsHint}>{t('checkout.payAppsHint')}</p>
       </div>
 
       {/* 3-qadam: kutish — to'lovni tizim o'zi aniqlaydi (sahifadagi polling) */}
